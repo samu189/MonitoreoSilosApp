@@ -4,6 +4,7 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+
 android {
     namespace = "com.example.monitoreossilos"
     compileSdk = 35
@@ -37,6 +38,10 @@ android {
 }
 
 dependencies {
+
+    // Retrofit - microservicio propio y API externa
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
 
     // Room - Persistencia local
     val roomVersion = "2.8.5"

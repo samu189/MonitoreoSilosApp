@@ -45,6 +45,7 @@ import com.example.monitoreossilos.ui.SiloListScreen
 import com.example.monitoreossilos.ui.SiloViewModel
 import com.example.monitoreossilos.ui.SiloViewModelFactory
 import com.example.monitoreossilos.ui.SplashScreen
+import com.example.monitoreossilos.network.RetrofitClient
 
 import com.example.monitoreossilos.ui.theme.MonitoreosSilosTheme
 import com.example.monitoreossilos.util.NotificationHelper
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
 
     // Repositorio
     private val repository by lazy {
-        SiloRepository(database.siloDao())
+        SiloRepository(RetrofitClient.siloApi, database.siloDao())
     }
 
     // Administrador de notificaciones

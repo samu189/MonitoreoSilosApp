@@ -369,16 +369,11 @@ class SiloViewModel(
         }
     }
 
-    // Eliminar silo (Conexión temporal para la UI)
-    fun eliminarSilo(idSilo: String) {
+
+    // Eliminar silo (DELETE al backend); alTerminar recibe true si se eliminó
+    fun eliminarSilo(idSilo: String, alTerminar: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            try {
-                // Esta función puede marcarse en rojo si el repositorio aún no tiene el método.
-                // Es normal. Tu compañero de base de datos lo implementará.
-                //repository.eliminarSilo(idSilo)
-            } catch (e: Exception) {
-                // Manejo de errores
-            }
+            alTerminar(repository.eliminarSilo(idSilo))
         }
     }
 }
