@@ -38,7 +38,7 @@ public class SiloController {
     }
 
     // ACTUALIZAR (PUT)
-    @PutMapping("/{id]")
+    @PutMapping("/{id}")
     public ResponseEntity<Silo> actualizar(@PathVariable String id, @RequestBody Silo datos) {
         return repository.findById(id).map(silo -> {
             silo.setGranjaNombre(datos.getGranjaNombre());
@@ -50,5 +50,15 @@ public class SiloController {
             silo.setFotoUri(datos.getFotoUri());
             return ResponseEntity.ok(repository.save(silo));
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    // ELIMINAR (DELETE)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable String id) {
+        if ( repository.existsById(id)) {
+            repository.deleteById(id);
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.notFound().build();
     }
 }
