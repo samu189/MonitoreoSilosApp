@@ -4,7 +4,6 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-
 android {
     namespace = "com.example.monitoreossilos"
     compileSdk = 35
@@ -19,9 +18,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("../equipo6.jks")
+            storePassword = "equipo62026"
+            keyAlias = "equipo6"
+            keyPassword = "equipo62026"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -66,10 +75,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
 
     implementation(libs.androidx.lifecycle.runtime.ktx)
-
-    // Retrofit - Consumo de API del Clima
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
 
     // Testing
     testImplementation(libs.junit)
