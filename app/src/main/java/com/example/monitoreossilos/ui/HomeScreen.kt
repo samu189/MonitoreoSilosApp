@@ -1,5 +1,9 @@
 package com.example.monitoreossilos.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,22 +14,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Warehouse
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
 
 import androidx.compose.material3.*
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.example.monitoreossilos.ui.theme.AzulPrincipal
-import com.example.monitoreossilos.network.WeatherClient
 
 private val AzulFuerte = Color(0xFF0864AD)
 private val AzulTexto = Color(0xFF123F70)
@@ -81,6 +85,23 @@ fun HomeScreen(
             it.porcentajeDisponible.toDouble()
         }.average().toInt().coerceIn(0, 100)
     }
+
+    // Animaciones funcionales para el nivel promedio
+    val progresoPromedioAnimado by animateFloatAsState(
+        targetValue = promedio / 100f,
+        animationSpec = tween(durationMillis = 600),
+        label = "progreso_promedio"
+    )
+
+    val colorPromedioAnimado by animateColorAsState(
+        targetValue = when {
+            promedio < 20 -> Color(0xFFE53935)
+            promedio <= 30 -> Color(0xFFFB8C00)
+            else -> AzulPrincipal
+        },
+        animationSpec = tween(durationMillis = 500),
+        label = "color_promedio"
+    )
 
     Scaffold(
         containerColor = Fondo,
@@ -234,9 +255,45 @@ fun HomeScreen(
                 }
             }
 
-            // Tarjeta del Clima (Agregada para la Misión 2)
+            // Tarjeta del Clima (API externa Open-Meteo vía ClimaViewModel)
             item {
                 TarjetaClimaPlanta()
+            }
+
+            // Banner animado si existen silos en estado crítico
+            item {
+                AnimatedVisibility(visible = criticos > 0) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFFFEBEE)
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onAlertasClick() }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = "Alerta crítica",
+                                tint = Color(0xFFD32F2F)
+                            )
+                            Text(
+                                text = "Tienes $criticos silo(s) en nivel crítico. Toca para revisar.",
+                                color = Color(0xFFB71C1C),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
             }
 
             // Primera fila: Granjas y Silos
@@ -345,7 +402,7 @@ fun HomeScreen(
                 }
             }
 
-            // Indicador circular del nivel promedio
+            // Indicador circular del nivel promedio (animado)
             item {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -366,6 +423,8 @@ fun HomeScreen(
 
                         IndicadorCircular(
                             porcentaje = promedio,
+                            progresoAnimado = progresoPromedioAnimado,
+                            colorProgreso = colorPromedioAnimado,
                             modifier = Modifier.size(94.dp)
                         )
 
@@ -385,7 +444,7 @@ fun HomeScreen(
 
                             LinearProgressIndicator(
                                 progress = {
-                                    promedio / 100f
+                                    progresoPromedioAnimado
                                 },
 
                                 modifier = Modifier
@@ -393,7 +452,7 @@ fun HomeScreen(
                                     .height(9.dp)
                                     .clip(RoundedCornerShape(10.dp)),
 
-                                color = AzulPrincipal,
+                                color = colorPromedioAnimado,
                                 trackColor = Color(0xFFE0E0E0)
                             )
 
@@ -629,6 +688,8 @@ private fun TarjetaResumen(
 @Composable
 private fun IndicadorCircular(
     porcentaje: Int,
+    progresoAnimado: Float,
+    colorProgreso: Color,
     modifier: Modifier = Modifier
 ) {
     val valor = porcentaje.coerceIn(0, 100)
@@ -654,9 +715,9 @@ private fun IndicadorCircular(
             )
 
             drawArc(
-                color = Color(0xFF1682D7),
+                color = colorProgreso,
                 startAngle = -90f,
-                sweepAngle = 360f * (valor / 100f),
+                sweepAngle = 360f * progresoAnimado,
                 useCenter = false,
                 style = Stroke(
                     width = ancho,
@@ -674,32 +735,105 @@ private fun IndicadorCircular(
     }
 }
 
-// Nueva función de la API del Clima
+// Tarjeta de la API externa del Clima conectada a ClimaViewModel (MVVM)
 @Composable
-fun TarjetaClimaPlanta() {
-    var texto by remember { mutableStateOf("Cargando clima...") }
+fun TarjetaClimaPlanta(
+    climaViewModel: ClimaViewModel = viewModel()
+) {
+    val state by climaViewModel.uiState.collectAsState()
 
-    LaunchedEffect(Unit) {
-        texto = try {
-            val clima = WeatherClient.api.obtenerClimaMelipilla().current_weather
-            "${clima.temperature} °C | Viento: ${clima.windspeed} km/h"
-        } catch (e: Exception) {
-            "Clima no disponible"
-        }
+    val iconoClima = when (state.weatherCode) {
+        0 -> Icons.Default.WbSunny
+        51, 53, 55, 61, 63, 65, 80, 81, 82 -> Icons.Default.WaterDrop
+        else -> Icons.Default.Cloud
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer
         )
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Clima Planta Melipilla", style = MaterialTheme.typography.titleSmall)
-            Text(texto, style = MaterialTheme.typography.bodyMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = iconoClima,
+                        contentDescription = "Clima actual",
+                        tint = AzulFuerte
+                    )
+                    Text(
+                        text = "Clima Planta Melipilla",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulTexto
+                    )
+                }
+
+                IconButton(
+                    onClick = { climaViewModel.cargarClima() },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Actualizar clima",
+                        tint = AzulFuerte
+                    )
+                }
+            }
+
+            when {
+                state.cargando -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = "Consultando Open-Meteo...",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                state.error != null -> {
+                    Text(
+                        text = state.error ?: "",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                else -> {
+                    Text(
+                        text = "${state.temperatura ?: "--"} °C  •  ${state.descripcion}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulTexto
+                    )
+                    Text(
+                        text = "Viento: ${state.vientoKmh ?: "--"} km/h",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF507091)
+                    )
+                }
+            }
         }
     }
 }
