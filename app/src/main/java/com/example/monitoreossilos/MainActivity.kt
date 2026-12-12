@@ -18,9 +18,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Text
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 import androidx.core.content.ContextCompat
 
@@ -194,33 +203,35 @@ fun AppNavigation(
 
         // PANTALLA 2: Inicio
         composable("inicio") {
-            HomeScreen(
-                viewModel = viewModel,
+            Box(modifier = Modifier.fillMaxSize()) {
+                HomeScreen(
+                    viewModel = viewModel,
 
-                onVerSilosClick = {
-                    viewModel.onFiltroChange(null)
-                    navController.navigate("lista")
-                },
+                    onVerSilosClick = {
+                        viewModel.onFiltroChange(null)
+                        navController.navigate("lista")
+                    },
 
-                onAlertasClick = {
-                    navController.navigate("alertas")
-                },
+                    onAlertasClick = {
+                        navController.navigate("alertas")
+                    },
 
-                onPerfilClick = {
-                    navController.navigate("perfil")
-                },
+                    onPerfilClick = {
+                        navController.navigate("perfil")
+                    },
 
-                onGranjaClick = { granja ->
-                    viewModel.onFiltroChange(null)
-                    navController.navigate(
-                        "silosGranja/${Uri.encode(granja)}"
-                    )
-                },
+                    onGranjaClick = { granja ->
+                        viewModel.onFiltroChange(null)
+                        navController.navigate(
+                            "silosGranja/${Uri.encode(granja)}"
+                        )
+                    },
 
-                onVerGranjasClick = {
-                    navController.navigate("granjas")
-                }
-            )
+                    onVerGranjasClick = {
+                        navController.navigate("granjas")
+                    }
+                )
+            }
         }
 
         // PANTALLA: Alertas y notificaciones

@@ -11,7 +11,8 @@ data class WeatherResponse(
 
 data class CurrentWeather(
     val temperature: Double,
-    val windspeed: Double
+    val windspeed: Double,
+    val weathercode: Int = 0
 )
 
 interface WeatherApiService {
