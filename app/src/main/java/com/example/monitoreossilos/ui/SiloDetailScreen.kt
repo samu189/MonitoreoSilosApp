@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Scale
 
 import androidx.compose.material3.*
@@ -43,6 +44,8 @@ import com.example.monitoreossilos.model.Medicion
 import com.example.monitoreossilos.model.Movimiento
 import com.example.monitoreossilos.model.Silo
 import com.example.monitoreossilos.model.TipoMovimiento
+import com.example.monitoreossilos.model.roles.RolAuditor
+import com.example.monitoreossilos.model.roles.RolUsuario
 
 import com.example.monitoreossilos.util.CameraHelper
 import com.example.monitoreossilos.util.aFechaHora
@@ -53,6 +56,7 @@ import com.example.monitoreossilos.util.aKg
 fun SiloDetailScreen(
     viewModel: SiloViewModel,
     idSilo: String,
+    rolUsuario: RolUsuario = RolAuditor(),
     onVolverClick: () -> Unit,
     onInicioClick: () -> Unit
 ) {
@@ -67,35 +71,18 @@ fun SiloDetailScreen(
     val mediciones by viewModel.mediciones.collectAsState()
     val movForm by viewModel.movimientoForm.collectAsState()
 
-    // Estado para mostrar el cuadro de confirmación de eliminación
     var mostrarDialogoEliminar by remember { mutableStateOf(false) }
 
-    // Cámara y fotografía de inspección
-    val cameraHelper = remember(context) {
-        CameraHelper(context)
-    }
-
-    var uriPendiente by remember {
-        mutableStateOf<Uri?>(null)
-    }
+    val cameraHelper = remember(context) { CameraHelper(context) }
+    var uriPendiente by remember { mutableStateOf<Uri?>(null) }
 
     val tomarFoto = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { ok ->
-
         val uri = uriPendiente
-
         if (ok && uri != null) {
-            viewModel.guardarFoto(
-                idSilo,
-                uri.toString()
-            )
-
-            Toast.makeText(
-                context,
-                "Foto guardada",
-                Toast.LENGTH_SHORT
-            ).show()
+            viewModel.guardarFoto(idSilo, uri.toString())
+            Toast.makeText(context, "Foto guardada", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -108,7 +95,6 @@ fun SiloDetailScreen(
     val permisoCamara = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { concedido ->
-
         if (concedido) {
             lanzarCamara()
         } else {
@@ -124,29 +110,18 @@ fun SiloDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = silo?.idSilo ?: "Detalle del silo"
-                    )
+                    Text(text = silo?.idSilo ?: "Detalle del silo")
                 },
-
-                // Flecha: volver a la pantalla anterior
                 navigationIcon = {
-                    IconButton(
-                        onClick = onVolverClick
-                    ) {
+                    IconButton(onClick = onVolverClick) {
                         Icon(
-                            imageVector =
-                                Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
                     }
                 },
-
-                // NUEVO: casita para regresar al Inicio
                 actions = {
-                    IconButton(
-                        onClick = onInicioClick
-                    ) {
+                    IconButton(onClick = onInicioClick) {
                         Icon(
                             imageVector = Icons.Default.Home,
                             contentDescription = "Ir al inicio"
@@ -155,301 +130,257 @@ fun SiloDetailScreen(
                 }
             )
         }
-
     ) { padding ->
 
         val actual = silo
 
         if (actual == null) {
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
             }
-
         } else {
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
-
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-
                 // Información general del silo
                 ResumenSilo(actual)
 
+                // Aviso de alcance del rol actual
+                if (!rolUsuario.puedeEditarSilo() || rolUsuario.soloActualizaNivelYFoto()) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null
+                            )
+                            Text(
+                                text = if (!rolUsuario.puedeEditarSilo()) {
+                                    "Modo solo lectura (${rolUsuario.nombreVisible}): puedes consultar este silo e historial, pero no realizar modificaciones."
+                                } else {
+                                    "Permiso operativo (${rolUsuario.nombreVisible}): puedes actualizar el nivel (cargas/descargas) y la fotografía de inspección."
+                                },
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
                 // Registro fotográfico
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-
                         Text(
                             "Registro fotográfico",
                             fontWeight = FontWeight.Bold
                         )
 
-                        AnimatedVisibility(
-                            visible = actual.fotoUri != null
-                        ) {
+                        AnimatedVisibility(visible = actual.fotoUri != null) {
                             AsyncImage(
                                 model = actual.fotoUri,
-
-                                contentDescription =
-                                    "Foto del silo ${actual.idSilo}",
-
+                                contentDescription = "Foto del silo ${actual.idSilo}",
                                 contentScale = ContentScale.Crop,
-
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(200.dp)
-                                    .clip(
-                                        MaterialTheme.shapes.medium
-                                    )
+                                    .clip(MaterialTheme.shapes.medium)
                             )
                         }
 
-                        OutlinedButton(
-                            onClick = {
-
-                                if (cameraHelper.tienePermisoCamara()) {
-                                    lanzarCamara()
-                                } else {
-                                    permisoCamara.launch(
-                                        Manifest.permission.CAMERA
-                                    )
-                                }
-                            },
-
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                Icons.Default.CameraAlt,
-                                contentDescription = null
-                            )
-
-                            Spacer(
-                                Modifier.width(8.dp)
-                            )
-
+                        if (actual.fotoUri == null && !rolUsuario.puedeEditarSilo()) {
                             Text(
-                                if (actual.fotoUri == null) {
-                                    "Tomar foto de inspección"
-                                } else {
-                                    "Reemplazar foto"
-                                }
+                                text = "Sin fotografía registrada",
+                                fontSize = 13.sp
                             )
+                        }
+
+                        if (rolUsuario.puedeEditarSilo()) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (cameraHelper.tienePermisoCamara()) {
+                                        lanzarCamara()
+                                    } else {
+                                        permisoCamara.launch(Manifest.permission.CAMERA)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.CameraAlt, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (actual.fotoUri == null) {
+                                        "Tomar foto de inspección"
+                                    } else {
+                                        "Reemplazar foto"
+                                    }
+                                )
+                            }
                         }
                     }
                 }
 
-                // Registrar cargas y descargas
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
-                    ) {
-
-                        Text(
-                            "Registrar movimiento",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Row(
-                            horizontalArrangement =
-                                Arrangement.spacedBy(8.dp)
+                // Registrar cargas y descargas (solo roles con permiso de edición)
+                if (rolUsuario.puedeEditarSilo()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-
-                            FilterChip(
-                                selected =
-                                    movForm.tipo == TipoMovimiento.CARGA,
-
-                                onClick = {
-                                    viewModel.onTipoMovimientoChange(
-                                        TipoMovimiento.CARGA
-                                    )
-                                },
-
-                                label = {
-                                    Text("Carga")
-                                },
-
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.ArrowUpward,
-                                        contentDescription = null
-                                    )
-                                }
+                            Text(
+                                "Registrar movimiento",
+                                fontWeight = FontWeight.Bold
                             )
 
-                            FilterChip(
-                                selected =
-                                    movForm.tipo == TipoMovimiento.DESCARGA,
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = movForm.tipo == TipoMovimiento.CARGA,
+                                    onClick = {
+                                        viewModel.onTipoMovimientoChange(TipoMovimiento.CARGA)
+                                    },
+                                    label = { Text("Carga") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ArrowUpward, contentDescription = null)
+                                    }
+                                )
 
-                                onClick = {
-                                    viewModel.onTipoMovimientoChange(
-                                        TipoMovimiento.DESCARGA
-                                    )
-                                },
+                                FilterChip(
+                                    selected = movForm.tipo == TipoMovimiento.DESCARGA,
+                                    onClick = {
+                                        viewModel.onTipoMovimientoChange(TipoMovimiento.DESCARGA)
+                                    },
+                                    label = { Text("Descarga") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ArrowDownward, contentDescription = null)
+                                    }
+                                )
+                            }
 
-                                label = {
-                                    Text("Descarga")
-                                },
-
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.ArrowDownward,
-                                        contentDescription = null
-                                    )
-                                }
+                            CampoValidado(
+                                value = movForm.cantidad,
+                                onValueChange = viewModel::onCantidadChange,
+                                label = "Cantidad (kg)",
+                                icono = Icons.Default.Scale,
+                                error = movForm.errorCantidad,
+                                keyboardType = KeyboardType.Decimal
                             )
-                        }
 
-                        CampoValidado(
-                            value = movForm.cantidad,
-                            onValueChange =
-                                viewModel::onCantidadChange,
+                            CampoValidado(
+                                value = movForm.observacion,
+                                onValueChange = viewModel::onObservacionChange,
+                                label = "Observación (opcional)",
+                                icono = Icons.Default.Edit,
+                                error = null,
+                                mostrarExito = false
+                            )
 
-                            label = "Cantidad (kg)",
-                            icono = Icons.Default.Scale,
-                            error = movForm.errorCantidad,
-                            keyboardType = KeyboardType.Decimal
-                        )
-
-                        CampoValidado(
-                            value = movForm.observacion,
-                            onValueChange =
-                                viewModel::onObservacionChange,
-
-                            label = "Observación (opcional)",
-                            icono = Icons.Default.Edit,
-                            error = null,
-                            mostrarExito = false
-                        )
-
-                        Button(
-                            onClick = {
-
-                                if (viewModel.registrarMovimiento()) {
-                                    Toast.makeText(
-                                        context,
-                                        "Movimiento registrado",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Registrar movimiento")
+                            Button(
+                                onClick = {
+                                    if (viewModel.registrarMovimiento()) {
+                                        Toast.makeText(
+                                            context,
+                                            "Movimiento registrado",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Registrar movimiento")
+                            }
                         }
                     }
                 }
 
                 // Historial de movimientos
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-
                         Text(
                             "Últimos movimientos",
                             fontWeight = FontWeight.Bold
                         )
 
                         if (movimientos.isEmpty()) {
-                            Text(
-                                "Sin movimientos registrados",
-                                fontSize = 13.sp
-                            )
+                            Text("Sin movimientos registrados", fontSize = 13.sp)
                         }
 
-                        movimientos.take(5).forEach {
-                            FilaMovimiento(it)
-                        }
+                        movimientos.take(5).forEach { FilaMovimiento(it) }
                     }
                 }
 
                 // Historial de niveles
-                Card(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-
                         Text(
                             "Historial de niveles",
                             fontWeight = FontWeight.Bold
                         )
 
                         if (mediciones.isEmpty()) {
-                            Text(
-                                "Sin mediciones",
-                                fontSize = 13.sp
-                            )
+                            Text("Sin mediciones", fontSize = 13.sp)
                         }
 
                         mediciones.take(7).forEach {
-                            FilaMedicion(
-                                it,
-                                actual.capacidadTotalKg
-                            )
+                            FilaMedicion(it, actual.capacidadTotalKg)
                         }
                     }
                 }
 
-                // Botón de eliminar silo
-                Button(
-                    onClick = { mostrarDialogoEliminar = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Eliminar Silo"
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Eliminar Silo")
+                // Botón de eliminar silo (solo ADMIN)
+                if (rolUsuario.puedeEliminarSilo()) {
+                    Button(
+                        onClick = { mostrarDialogoEliminar = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp, bottom = 24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar Silo"
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Eliminar Silo")
+                    }
                 }
             }
 
-            // Cuadro de diálogo de confirmación
-            if (mostrarDialogoEliminar) {
+            if (mostrarDialogoEliminar && rolUsuario.puedeEliminarSilo()) {
                 AlertDialog(
                     onDismissRequest = { mostrarDialogoEliminar = false },
                     title = { Text("Eliminar Silo") },
-                    text = { Text("¿Estás seguro de que deseas eliminar permanentemente este silo? Esta acción borrará todo su historial y no se puede deshacer.") },
+                    text = {
+                        Text(
+                            "¿Estás seguro de que deseas eliminar permanentemente este silo? Esta acción borrará todo su historial y no se puede deshacer."
+                        )
+                    },
                     confirmButton = {
                         TextButton(
                             onClick = {
@@ -476,163 +407,75 @@ fun SiloDetailScreen(
     }
 }
 
-// Información general del silo
 @Composable
 private fun ResumenSilo(silo: Silo) {
-
-    Card(
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
-
-            verticalArrangement =
-                Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-
-                horizontalArrangement =
-                    Arrangement.SpaceBetween,
-
-                verticalAlignment =
-                    Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
                     silo.granjaNombre,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
-
                 BadgeEstado(silo.estado)
             }
 
-            Text(
-                "Alimento: ${silo.tipoAlimento}"
-            )
-
+            Text("Alimento: ${silo.tipoAlimento}")
             BarraNivel(silo)
-
-            Text(
-                "Disponible: ${
-                    "%.1f".format(silo.porcentajeDisponible)
-                }%"
-            )
-
-            Text(
-                "Nivel actual: ${silo.nivelActualKg.aKg()}"
-            )
-
-            Text(
-                "Capacidad total: ${silo.capacidadTotalKg.aKg()}"
-            )
-
-            Text(
-                "Consumo diario: ${silo.consumoDiarioKg.aKg()}"
-            )
+            Text("Disponible: ${"%.1f".format(silo.porcentajeDisponible)}%")
+            Text("Nivel actual: ${silo.nivelActualKg.aKg()}")
+            Text("Capacidad total: ${silo.capacidadTotalKg.aKg()}")
+            Text("Consumo diario: ${silo.consumoDiarioKg.aKg()}")
 
             silo.diasRestantes?.let {
-                Text(
-                    "Días restantes estimados: $it"
-                )
+                Text("Días restantes estimados: $it")
             }
 
             Text(
-                "Última actualización: ${
-                    silo.fechaActualizacion.aFechaHora()
-                }",
+                "Última actualización: ${silo.fechaActualizacion.aFechaHora()}",
                 fontSize = 12.sp
             )
         }
     }
 }
 
-// Fila del historial de cargas y descargas
 @Composable
 private fun FilaMovimiento(m: Movimiento) {
+    val esCarga = m.tipo == TipoMovimiento.CARGA
 
-    val esCarga =
-        m.tipo == TipoMovimiento.CARGA
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            imageVector = if (esCarga) {
-                Icons.Default.ArrowUpward
-            } else {
-                Icons.Default.ArrowDownward
-            },
-
+            imageVector = if (esCarga) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
             contentDescription = null,
-
-            tint = if (esCarga) {
-                colorEstado(EstadoSilo.NORMAL)
-            } else {
-                colorEstado(EstadoSilo.CRITICO)
-            }
+            tint = if (esCarga) colorEstado(EstadoSilo.NORMAL) else colorEstado(EstadoSilo.CRITICO)
         )
-
-        Spacer(
-            Modifier.width(8.dp)
-        )
-
+        Spacer(Modifier.width(8.dp))
         Column {
-
+            Text("${if (esCarga) "Carga" else "Descarga"}: ${m.cantidadKg.aKg()}")
             Text(
-                "${if (esCarga) "Carga" else "Descarga"}: ${
-                    m.cantidadKg.aKg()
-                }"
-            )
-
-            Text(
-                m.fecha.aFechaHora() +
-                        if (m.observacion.isNotBlank()) {
-                            " - ${m.observacion}"
-                        } else {
-                            ""
-                        },
-
+                m.fecha.aFechaHora() + if (m.observacion.isNotBlank()) " - ${m.observacion}" else "",
                 fontSize = 12.sp
             )
         }
     }
 }
 
-// Fila del historial de niveles
 @Composable
-private fun FilaMedicion(
-    m: Medicion,
-    capacidad: Double
-) {
-
-    val porcentaje = if (capacidad > 0) {
-        m.nivelKg / capacidad * 100
-    } else {
-        0.0
-    }
+private fun FilaMedicion(m: Medicion, capacidad: Double) {
+    val porcentaje = if (capacidad > 0) m.nivelKg / capacidad * 100 else 0.0
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-
-        horizontalArrangement =
-            Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-
-        Text(
-            m.fecha.aFechaHora(),
-            fontSize = 13.sp
-        )
-
-        Text(
-            "${m.nivelKg.aKg()} (${
-                "%.0f".format(porcentaje)
-            }%)",
-
-            fontSize = 13.sp
-        )
+        Text(m.fecha.aFechaHora(), fontSize = 13.sp)
+        Text("${m.nivelKg.aKg()} (${"%.0f".format(porcentaje)}%)", fontSize = 13.sp)
     }
 }

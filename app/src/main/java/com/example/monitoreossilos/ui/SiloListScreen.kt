@@ -1,4 +1,5 @@
 package com.example.monitoreossilos.ui
+
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
@@ -11,7 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,14 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.monitoreossilos.model.EstadoSilo
 import com.example.monitoreossilos.model.Silo
+import com.example.monitoreossilos.model.roles.RolAuditor
+import com.example.monitoreossilos.model.roles.RolUsuario
+import com.example.monitoreossilos.ui.theme.AzulPrincipal
 import com.example.monitoreossilos.util.aFechaHora
 import com.example.monitoreossilos.util.aKg
-import androidx.compose.material.icons.filled.Home
-import com.example.monitoreossilos.ui.theme.AzulPrincipal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,30 +41,24 @@ fun SiloListScreen(
     onNuevoSiloClick: () -> Unit,
     onSiloClick: (String) -> Unit,
     granjaSeleccionada: String? = null,
+    rolUsuario: RolUsuario = RolAuditor(),
     onVolverClick: () -> Unit = {},
     onInicioClick: () -> Unit = {}
-)
- {
+) {
     val todos by viewModel.silos.collectAsState()
     val filtradosEstado by viewModel.silosFiltrados.collectAsState()
     val filtro by viewModel.filtroEstado.collectAsState()
 
-    // Primero seleccionar los silos de la granja
     val silosGranja = if (granjaSeleccionada == null) {
         todos
     } else {
-        todos.filter {
-            it.granjaNombre == granjaSeleccionada
-        }
+        todos.filter { it.granjaNombre == granjaSeleccionada }
     }
 
-    // Aplicar también el filtro de estado
     val silosVisibles = if (granjaSeleccionada == null) {
         filtradosEstado
     } else {
-        filtradosEstado.filter {
-            it.granjaNombre == granjaSeleccionada
-        }
+        filtradosEstado.filter { it.granjaNombre == granjaSeleccionada }
     }
 
     Scaffold(
@@ -75,11 +73,8 @@ fun SiloListScreen(
                         color = Color.White
                     )
                 },
-
                 navigationIcon = {
-                    IconButton(
-                        onClick = onVolverClick
-                    ) {
+                    IconButton(onClick = onVolverClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
@@ -89,9 +84,7 @@ fun SiloListScreen(
                 },
                 actions = {
                     if (granjaSeleccionada != null) {
-                        IconButton(
-                            onClick = onInicioClick
-                        ) {
+                        IconButton(onClick = onInicioClick) {
                             Icon(
                                 imageVector = Icons.Default.Home,
                                 contentDescription = "Ir al inicio",
@@ -100,7 +93,6 @@ fun SiloListScreen(
                         }
                     }
                 },
-
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = AzulPrincipal
                 )
@@ -108,15 +100,17 @@ fun SiloListScreen(
         },
 
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNuevoSiloClick,
-                containerColor = AzulPrincipal,
-                contentColor = Color.White
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "Agregar silo"
-                )
+            if (rolUsuario.puedeCrearSilo()) {
+                FloatingActionButton(
+                    onClick = onNuevoSiloClick,
+                    containerColor = AzulPrincipal,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = "Agregar silo"
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -125,22 +119,32 @@ fun SiloListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("No hay registros en la base de datos local")
+                    Text(
+                        text = "No hay silos registrados",
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
 
                     Spacer(Modifier.height(12.dp))
 
-                    Button(
-                        onClick = {
-                            viewModel.cargarDatosPrueba()
+                    if (rolUsuario.puedeCrearSilo()) {
+                        Button(onClick = { viewModel.cargarDatosPrueba() }) {
+                            Text("Cargar datos de prueba")
                         }
-                    ) {
-                        Text("Cargar datos de prueba")
+                    } else {
+                        Text(
+                            text = "Tu rol (${rolUsuario.nombreVisible}) no tiene permisos para crear silos.",
+                            fontSize = 13.sp,
+                            color = Color.Gray,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -152,6 +156,41 @@ fun SiloListScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.White,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = AzulPrincipal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Rol activo: ${rolUsuario.nombreVisible}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AzulPrincipal
+                                )
+                                Text(
+                                    text = rolUsuario.obtenerResumenPermisos(),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF475569)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 item {
                     ResumenEstados(silosGranja)
@@ -204,9 +243,7 @@ fun SiloListScreen(
                         ) { silo ->
                             SiloCard(
                                 silo = silo,
-                                onClick = {
-                                    onSiloClick(silo.idSilo)
-                                }
+                                onClick = { onSiloClick(silo.idSilo) }
                             )
                         }
                     }
@@ -224,18 +261,14 @@ private fun ResumenEstados(silos: List<Silo>) {
         EstadoSilo.values().forEach { estado ->
 
             val cantidad by animateIntAsState(
-                targetValue = silos.count {
-                    it.estado == estado
-                },
+                targetValue = silos.count { it.estado == estado },
                 animationSpec = tween(500),
                 label = "contador"
             )
 
             Card(
                 modifier = Modifier.weight(1f),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(
@@ -267,9 +300,7 @@ private fun FiltrosEstado(
     onFiltroChange: (EstadoSilo?) -> Unit
 ) {
     Row(
-        modifier = Modifier.horizontalScroll(
-            rememberScrollState()
-        ),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
@@ -281,17 +312,12 @@ private fun FiltrosEstado(
         EstadoSilo.values().forEach { estado ->
             FilterChip(
                 selected = filtro == estado,
-                onClick = {
-                    onFiltroChange(estado)
-                },
-                label = {
-                    Text(etiquetaEstado(estado))
-                }
+                onClick = { onFiltroChange(estado) },
+                label = { Text(etiquetaEstado(estado)) }
             )
         }
     }
 }
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -313,9 +339,7 @@ fun SiloCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Column(
@@ -328,8 +352,6 @@ fun SiloCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-
-                // Indicador circular del silo
                 Box(
                     modifier = Modifier.size(82.dp),
                     contentAlignment = Alignment.Center
@@ -351,7 +373,6 @@ fun SiloCard(
                     )
                 }
 
-                // Información principal del silo
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -384,7 +405,6 @@ fun SiloCard(
                     )
                 }
 
-                // Flecha para abrir el detalle
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = "Ver detalle del silo",
@@ -398,15 +418,12 @@ fun SiloCard(
                 color = Color(0xFFECEFF1)
             )
 
-            // Información adicional
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Última actualización",
                         fontSize = 11.sp,
@@ -420,9 +437,7 @@ fun SiloCard(
                     )
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.End
-                ) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "Tiempo restante",
                         fontSize = 11.sp,

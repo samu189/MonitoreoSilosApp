@@ -39,11 +39,13 @@ import androidx.navigation.navArgument
 import com.example.monitoreossilos.data.AppDatabase
 import com.example.monitoreossilos.data.AuthRepository
 import com.example.monitoreossilos.data.SiloRepository
+import com.example.monitoreossilos.model.roles.RolAuditor
 import com.example.monitoreossilos.network.RetrofitClient
 
 import com.example.monitoreossilos.ui.AlertasScreen
 import com.example.monitoreossilos.ui.AuthViewModel
 import com.example.monitoreossilos.ui.AuthViewModelFactory
+import com.example.monitoreossilos.ui.GestionUsuariosScreen
 import com.example.monitoreossilos.ui.GranjaListScreen
 import com.example.monitoreossilos.ui.HomeScreen
 import com.example.monitoreossilos.ui.LoginScreen
@@ -143,6 +145,7 @@ fun AppNavigation(
 
     val navController = rememberNavController()
     val usuarioActual by authViewModel.usuarioActual.collectAsState()
+    val rolActual = usuarioActual?.rol ?: RolAuditor()
 
     // Enviar notificaciones para silos críticos
     LaunchedEffect(viewModel, notificationHelper) {
@@ -341,21 +344,16 @@ fun AppNavigation(
             SiloListScreen(
                 viewModel = viewModel,
                 granjaSeleccionada = nombre,
-
+                rolUsuario = rolActual,
                 onNuevoSiloClick = {
                     navController.navigate("formulario")
                 },
-
                 onSiloClick = { id ->
-                    navController.navigate(
-                        "detalle/${Uri.encode(id)}"
-                    )
+                    navController.navigate("detalle/${Uri.encode(id)}")
                 },
-
                 onVolverClick = {
                     navController.popBackStack()
                 },
-
                 onInicioClick = {
                     navController.popBackStack("inicio", false)
                 }
@@ -366,17 +364,13 @@ fun AppNavigation(
         composable("lista") {
             SiloListScreen(
                 viewModel = viewModel,
-
+                rolUsuario = rolActual,
                 onNuevoSiloClick = {
                     navController.navigate("formulario")
                 },
-
                 onSiloClick = { id ->
-                    navController.navigate(
-                        "detalle/${Uri.encode(id)}"
-                    )
+                    navController.navigate("detalle/${Uri.encode(id)}")
                 },
-
                 onVolverClick = {
                     navController.popBackStack()
                 }
@@ -387,7 +381,7 @@ fun AppNavigation(
         composable("formulario") {
             SiloFormScreen(
                 viewModel = viewModel,
-
+                rolUsuario = rolActual,
                 onVolverClick = {
                     navController.popBackStack()
                 }
@@ -411,11 +405,10 @@ fun AppNavigation(
             SiloDetailScreen(
                 viewModel = viewModel,
                 idSilo = id,
-
+                rolUsuario = rolActual,
                 onVolverClick = {
                     navController.popBackStack()
                 },
-
                 onInicioClick = {
                     navController.popBackStack("inicio", false)
                 }
@@ -434,6 +427,19 @@ fun AppNavigation(
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
+                },
+                onGestionUsuariosClick = {
+                    navController.navigate("usuarios")
+                }
+            )
+        }
+
+        // PANTALLA 9: Gestión de usuarios (solo ADMIN)
+        composable("usuarios") {
+            GestionUsuariosScreen(
+                authViewModel = authViewModel,
+                onVolverClick = {
+                    navController.popBackStack()
                 }
             )
         }
