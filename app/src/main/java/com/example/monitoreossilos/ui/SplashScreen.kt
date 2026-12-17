@@ -1,4 +1,3 @@
-
 package com.example.monitoreossilos.ui
 
 import androidx.compose.foundation.background
@@ -7,17 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warehouse
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,9 +31,11 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     onSplashFinished: () -> Unit
 ) {
+    val onFinishedActual by rememberUpdatedState(onSplashFinished)
+
     LaunchedEffect(Unit) {
         delay(2000)
-        onSplashFinished()
+        onFinishedActual()
     }
 
     Box(
@@ -49,7 +50,6 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-
             Icon(
                 imageVector = Icons.Default.Warehouse,
                 contentDescription = "Logo SiloControl",
@@ -86,9 +86,7 @@ fun SplashScreen(
 
             Spacer(Modifier.height(32.dp))
 
-            CircularProgressIndicator(
-                color = Color.White
-            )
+            CircularProgressIndicator(color = Color.White)
 
             Spacer(Modifier.height(12.dp))
 

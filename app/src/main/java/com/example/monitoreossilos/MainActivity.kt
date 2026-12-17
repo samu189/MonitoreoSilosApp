@@ -12,24 +12,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Text
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 import androidx.core.content.ContextCompat
 
@@ -40,21 +37,25 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
 import com.example.monitoreossilos.data.AppDatabase
+import com.example.monitoreossilos.data.AuthRepository
 import com.example.monitoreossilos.data.SiloRepository
-import com.example.monitoreossilos.model.EstadoSilo
+import com.example.monitoreossilos.network.RetrofitClient
 
 import com.example.monitoreossilos.ui.AlertasScreen
+import com.example.monitoreossilos.ui.AuthViewModel
+import com.example.monitoreossilos.ui.AuthViewModelFactory
 import com.example.monitoreossilos.ui.GranjaListScreen
 import com.example.monitoreossilos.ui.HomeScreen
 import com.example.monitoreossilos.ui.LoginScreen
 import com.example.monitoreossilos.ui.PerfilScreen
+import com.example.monitoreossilos.ui.RecuperarPasswordScreen
+import com.example.monitoreossilos.ui.RegistroScreen
 import com.example.monitoreossilos.ui.SiloDetailScreen
 import com.example.monitoreossilos.ui.SiloFormScreen
 import com.example.monitoreossilos.ui.SiloListScreen
 import com.example.monitoreossilos.ui.SiloViewModel
 import com.example.monitoreossilos.ui.SiloViewModelFactory
 import com.example.monitoreossilos.ui.SplashScreen
-import com.example.monitoreossilos.network.RetrofitClient
 
 import com.example.monitoreossilos.ui.theme.MonitoreosSilosTheme
 import com.example.monitoreossilos.util.NotificationHelper
@@ -66,9 +67,13 @@ class MainActivity : ComponentActivity() {
         AppDatabase.getDatabase(this)
     }
 
-    // Repositorio
+    // Repositorios
     private val repository by lazy {
         SiloRepository(RetrofitClient.siloApi, database.siloDao())
+    }
+
+    private val authRepository by lazy {
+        AuthRepository(RetrofitClient.usuarioApi, database.sesionUsuarioDao())
     }
 
     // Administrador de notificaciones
@@ -76,9 +81,13 @@ class MainActivity : ComponentActivity() {
         NotificationHelper(this)
     }
 
-    // ViewModel principal
+    // ViewModels principales
     private val siloViewModel: SiloViewModel by viewModels {
         SiloViewModelFactory(repository)
+    }
+
+    private val authViewModel: AuthViewModel by viewModels {
+        AuthViewModelFactory(authRepository)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +100,7 @@ class MainActivity : ComponentActivity() {
 
                 AppNavigation(
                     viewModel = siloViewModel,
+                    authViewModel = authViewModel,
                     notificationHelper = notificationHelper
                 )
             }
@@ -127,10 +137,12 @@ private fun SolicitarPermisoNotificaciones() {
 @Composable
 fun AppNavigation(
     viewModel: SiloViewModel,
+    authViewModel: AuthViewModel,
     notificationHelper: NotificationHelper
 ) {
 
     val navController = rememberNavController()
+    val usuarioActual by authViewModel.usuarioActual.collectAsState()
 
     // Enviar notificaciones para silos críticos
     LaunchedEffect(viewModel, notificationHelper) {
@@ -173,11 +185,12 @@ fun AppNavigation(
 
     ) {
 
-        // PANTALLA 0: Splash
+        // PANTALLA 0: Splash (si hay sesión guardada en Room, entra directo a inicio)
         composable("splash") {
             SplashScreen(
                 onSplashFinished = {
-                    navController.navigate("login") {
+                    val destino = if (usuarioActual != null) "inicio" else "login"
+                    navController.navigate(destino) {
                         popUpTo("splash") {
                             inclusive = true
                         }
@@ -190,6 +203,7 @@ fun AppNavigation(
         // PANTALLA 1: Login
         composable("login") {
             LoginScreen(
+                authViewModel = authViewModel,
                 onLoginSuccess = {
                     navController.navigate("inicio") {
                         popUpTo("login") {
@@ -197,6 +211,43 @@ fun AppNavigation(
                         }
                         launchSingleTop = true
                     }
+                },
+                onIrRegistroClick = {
+                    navController.navigate("registro")
+                },
+                onIrRecuperarClick = {
+                    navController.navigate("recuperar")
+                }
+            )
+        }
+
+        // PANTALLA 1B: Registro de usuario
+        composable("registro") {
+            RegistroScreen(
+                authViewModel = authViewModel,
+                onRegistroSuccess = {
+                    navController.navigate("inicio") {
+                        popUpTo("login") {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                },
+                onVolverClick = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // PANTALLA 1C: Recuperar contraseña
+        composable("recuperar") {
+            RecuperarPasswordScreen(
+                authViewModel = authViewModel,
+                onRecuperarSuccess = {
+                    navController.popBackStack()
+                },
+                onVolverClick = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -374,6 +425,7 @@ fun AppNavigation(
         // PANTALLA 8: Perfil
         composable("perfil") {
             PerfilScreen(
+                authViewModel = authViewModel,
                 onVolverClick = {
                     navController.popBackStack()
                 },
@@ -385,6 +437,5 @@ fun AppNavigation(
                 }
             )
         }
-
     }
 }

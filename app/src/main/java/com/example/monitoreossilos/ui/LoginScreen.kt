@@ -1,20 +1,25 @@
-
 package com.example.monitoreossilos.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,16 +27,22 @@ import com.example.monitoreossilos.ui.theme.AzulPrincipal
 
 @Composable
 fun LoginScreen(
-    onLoginSuccess: () -> Unit
+    authViewModel: AuthViewModel,
+    onLoginSuccess: () -> Unit,
+    onIrRegistroClick: () -> Unit,
+    onIrRecuperarClick: () -> Unit
 ) {
-    var usuario by remember { mutableStateOf("") }
+    val uiState by authViewModel.uiState.collectAsState()
+
+    var correo by remember { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
-    var mensajeError by remember { mutableStateOf("") }
+    var mostrarContrasena by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -51,19 +62,20 @@ fun LoginScreen(
             fontWeight = FontWeight.SemiBold
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         OutlinedTextField(
-            value = usuario,
+            value = correo,
             onValueChange = {
-                usuario = it
-                mensajeError = ""
+                correo = it
+                authViewModel.limpiarMensajes()
             },
-            label = { Text("Usuario") },
-            leadingIcon = {
-                Icon(Icons.Default.Person, contentDescription = null)
-            },
+            label = { Text("Correo electrónico") },
+            placeholder = { Text("usuario@silocontrol.cl") },
+            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
+            enabled = !uiState.cargando,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -73,61 +85,108 @@ fun LoginScreen(
             value = contrasena,
             onValueChange = {
                 contrasena = it
-                mensajeError = ""
+                authViewModel.limpiarMensajes()
             },
             label = { Text("Contraseña") },
-            leadingIcon = {
-                Icon(Icons.Default.Lock, contentDescription = null)
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            trailingIcon = {
+                IconButton(onClick = { mostrarContrasena = !mostrarContrasena }) {
+                    Icon(
+                        imageVector = if (mostrarContrasena) {
+                            Icons.Default.VisibilityOff
+                        } else {
+                            Icons.Default.Visibility
+                        },
+                        contentDescription = "Mostrar u ocultar contraseña"
+                    )
+                }
             },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password
-            ),
+            visualTransformation = if (mostrarContrasena) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
+            enabled = !uiState.cargando,
             modifier = Modifier.fillMaxWidth()
         )
 
-        if (mensajeError.isNotEmpty()) {
+        if (!uiState.errorGeneral.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = mensajeError,
+                text = uiState.errorGeneral.orEmpty(),
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        if (!uiState.mensajeExito.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = uiState.mensajeExito.orEmpty(),
+                color = Color(0xFF2E7D32),
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(
+                onClick = {
+                    authViewModel.limpiarMensajes()
+                    onIrRecuperarClick()
+                },
+                enabled = !uiState.cargando
+            ) {
+                Text("¿Olvidaste tu contraseña?")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = {
-                when {
-                    usuario.isBlank() || contrasena.isBlank() -> {
-                        mensajeError = "Completa todos los campos"
-                    }
-
-                    usuario == "operario" && contrasena == "1234" -> {
-                        onLoginSuccess()
-                    }
-
-                    usuario == "supervisor" && contrasena == "1234" -> {
-                        onLoginSuccess()
-                    }
-
-                    usuario == "jefatura" && contrasena == "1234" -> {
-                        onLoginSuccess()
-                    }
-
-                    else -> {
-                        mensajeError = "Usuario o contraseña incorrectos"
-                    }
+                authViewModel.login(correo, contrasena) {
+                    onLoginSuccess()
                 }
             },
+            enabled = !uiState.cargando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("Ingresar", fontSize = 17.sp)
+            if (uiState.cargando) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Ingresar", fontSize = 17.sp)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                authViewModel.limpiarMensajes()
+                onIrRegistroClick()
+            },
+            enabled = !uiState.cargando,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Crear cuenta nueva", fontSize = 15.sp)
         }
 
         Spacer(modifier = Modifier.height(24.dp))
